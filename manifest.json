@@ -1,0 +1,19 @@
+{
+  "name": "互動式吉他指板探索器",
+  "short_name": "吉他指板",
+  "description": "支援和弦指型、音階把位、自訂調音與 Web Audio 撥弦試聽的離線吉他指板工具。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

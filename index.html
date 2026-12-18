@@ -1,0 +1,1916 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>吉他指板探索器 | Guitar Fretboard Explorer</title>
+<meta name="description" content="互動式吉他指板探索器：支援和弦組成與常見指法、音階把位篩選、自訂調音與 Web Audio 撥弦試聽，支援離線使用。">
+<meta name="theme-color" content="#0b1120">
+
+<!-- PWA & iOS 主畫面全螢幕設定 -->
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link id="apple-touch-icon" rel="apple-touch-icon" href="./icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="吉他指板">
+
+<style>
+  :root {
+    --bg-main: #0b1120;
+    --bg-card: #111827;
+    --bg-panel: #1e293b;
+    --bg-hover: #334155;
+    --border: #2d3b4e;
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+
+    --accent: #38bdf8;
+    --accent-glow: rgba(56, 189, 248, 0.25);
+
+    --note-root: linear-gradient(135deg, #f97316, #dc2626);
+    --note-root-solid: #ef4444;
+    --note-guide: linear-gradient(135deg, #10b981, #0d9488);
+    --note-guide-solid: #10b981;
+    --note-blue: linear-gradient(135deg, #c084fc, #9333ea);
+    --note-blue-solid: #a855f7;
+    --note-regular: linear-gradient(135deg, #3b82f6, #2563eb);
+    --note-regular-solid: #3b82f6;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", Roboto, sans-serif;
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    min-height: 100vh;
+    line-height: 1.5;
+    padding:
+      calc(14px + env(safe-area-inset-top))
+      calc(16px + env(safe-area-inset-right))
+      calc(28px + env(safe-area-inset-bottom))
+      calc(16px + env(safe-area-inset-left));
+  }
+
+  button, select, .fret-cell, .string-header-cell {
+    touch-action: manipulation;
+  }
+
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #f97316, #38bdf8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 19px;
+    font-weight: 800;
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(56, 189, 248, 0.25);
+    flex-shrink: 0;
+  }
+
+  h1 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+
+  .subtitle {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+  }
+
+  .header-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .segmented {
+    display: inline-flex;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 3px;
+  }
+
+  .segmented button {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    padding: 6px 12px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+  }
+
+  .segmented button.active {
+    background: var(--accent);
+    color: #0f172a;
+    box-shadow: 0 2px 8px var(--accent-glow);
+  }
+
+  .segmented button:hover:not(.active) {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .tool-btn {
+    background: var(--bg-panel);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 7px 12px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .tool-btn:hover {
+    background: var(--bg-hover);
+    border-color: var(--accent);
+  }
+
+  .tool-btn.active {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .install-btn {
+    display: none;
+    background: linear-gradient(135deg, #10b981, #059669);
+    border-color: #34d399;
+    color: #fff;
+  }
+
+  .install-btn.visible {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* iOS 靜音鍵提示列 */
+  .ios-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fde68a;
+    border-radius: 12px;
+    padding: 9px 14px;
+    font-size: 0.82rem;
+  }
+
+  .ios-banner.visible {
+    display: flex;
+  }
+
+  .ios-banner button {
+    background: rgba(245, 158, 11, 0.2);
+    color: #fef3c7;
+    border: none;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* 專注指板模式：收合上方設定區 */
+  body.focus-mode .collapsible-panel {
+    display: none !important;
+  }
+
+  body.focus-mode .subtitle {
+    display: none;
+  }
+
+  body.focus-mode header {
+    padding-bottom: 8px;
+  }
+
+  /* Control Cards */
+  .panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+
+  .controls-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 1.35fr;
+    gap: 14px;
+  }
+
+  @media (max-width: 980px) {
+    .controls-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .section-label {
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-secondary);
+    font-weight: 700;
+    margin-bottom: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .pill-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .pill-btn {
+    background: var(--bg-panel);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    min-width: 40px;
+    text-align: center;
+  }
+
+  .pill-btn:hover {
+    background: var(--bg-hover);
+    border-color: #475569;
+  }
+
+  .pill-btn.active {
+    background: var(--accent);
+    color: #0b1120;
+    border-color: var(--accent);
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+
+  .pill-btn.root-active {
+    background: var(--note-root);
+    color: #fff;
+    border-color: #fb923c;
+    box-shadow: 0 0 12px rgba(249, 115, 22, 0.35);
+  }
+
+  /* Tuning Bar */
+  .tuning-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .tuning-preset-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  select.dark-select {
+    background: var(--bg-panel);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    outline: none;
+  }
+
+  select.dark-select:focus {
+    border-color: var(--accent);
+  }
+
+  .strings-tuner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .string-tune-box {
+    display: flex;
+    align-items: center;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px 5px;
+    gap: 4px;
+  }
+
+  .string-tune-label {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    font-weight: 700;
+    padding: 0 3px;
+  }
+
+  .tune-step-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    border: none;
+    background: #0f172a;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.12s;
+  }
+
+  .tune-step-btn:hover {
+    background: var(--accent);
+    color: #0b1120;
+  }
+
+  .tune-note-btn {
+    min-width: 36px;
+    height: 24px;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background 0.12s;
+  }
+
+  .tune-note-btn:hover {
+    background: rgba(56, 189, 248, 0.18);
+    color: var(--accent);
+  }
+
+  /* Summary & Action Bar */
+  .info-action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+  }
+
+  .theory-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .theory-title {
+    font-size: 1.18rem;
+    font-weight: 800;
+    color: #fff;
+  }
+
+  .theory-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+  }
+
+  .meta-badge {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    padding: 2px 9px;
+    border-radius: 999px;
+    color: var(--text-primary);
+    font-weight: 600;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .action-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .play-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 8px 16px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(14, 165, 233, 0.3);
+    transition: transform 0.12s ease, box-shadow 0.15s ease;
+  }
+
+  .play-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(14, 165, 233, 0.45);
+  }
+
+  .play-btn.playing {
+    background: linear-gradient(135deg, #f97316, #dc2626);
+    box-shadow: 0 4px 14px rgba(249, 115, 22, 0.35);
+  }
+
+  /* Secondary Context Bar */
+  .sub-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 16px;
+  }
+
+  .voicing-btn {
+    background: var(--bg-panel);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-size: 0.81rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all 0.15s;
+  }
+
+  .voicing-btn:hover {
+    border-color: var(--accent);
+    background: var(--bg-hover);
+  }
+
+  .voicing-btn.active {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+
+  .voicing-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+    background: rgba(15, 23, 42, 0.65);
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+
+  .voicing-btn.active .voicing-code {
+    color: var(--accent);
+  }
+
+  .notice-text {
+    font-size: 0.82rem;
+    color: #fbbf24;
+  }
+
+  /* Fretboard Container */
+  .fretboard-wrapper {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px 16px 14px;
+  }
+
+  .fretboard-scroll-area {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+
+  .fretboard-scroll {
+    min-width: 980px;
+  }
+
+  .fretboard-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns:
+      54px
+      54px
+      1.18fr 1.15fr 1.12fr 1.09fr 1.06fr
+      1.03fr 1.00fr 0.97fr 0.94fr 0.91fr
+      0.88fr 0.85fr 0.82fr 0.80fr 0.78fr;
+    background: linear-gradient(180deg, #1b1715 0%, #2b231e 50%, #1b1715 100%);
+    border-radius: 10px;
+    border: 1px solid #3f3631;
+    box-shadow: inset 0 4px 20px rgba(0, 0, 0, 0.65), 0 8px 24px rgba(0, 0, 0, 0.4);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .string-header-cell {
+    background: #0f172a;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 46px;
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background 0.15s;
+    z-index: 4;
+  }
+
+  .string-header-cell:hover {
+    background: #1e293b;
+    color: var(--accent);
+  }
+
+  .string-header-cell strong {
+    font-size: 0.82rem;
+    color: var(--text-primary);
+  }
+
+  .fret-cell {
+    position: relative;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .fret-cell.fret-0 {
+    background: #131b2b;
+    border-right: 6px solid #e7e5e4;
+    box-shadow: inset -2px 0 6px rgba(0, 0, 0, 0.4);
+  }
+
+  .fret-cell:not(.fret-0) {
+    border-right: 2px solid #78716c;
+    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.18);
+  }
+
+  .fret-cell.in-pos-range {
+    background: rgba(56, 189, 248, 0.11);
+  }
+
+  .fret-cell::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    height: var(--string-h, 2px);
+    background: linear-gradient(180deg, #e2e8f0 0%, #94a3b8 55%, #475569 100%);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .inlay-dot {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, rgba(248, 250, 252, 0.42), rgba(148, 163, 184, 0.18));
+    pointer-events: none;
+    z-index: 0;
+    bottom: -7px;
+  }
+
+  .note-dot {
+    position: relative;
+    z-index: 3;
+    width: 31px;
+    height: 31px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.77rem;
+    font-weight: 800;
+    color: #fff;
+    letter-spacing: -0.3px;
+    transition: transform 0.14s ease, opacity 0.18s ease, box-shadow 0.15s ease;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+  }
+
+  .note-dot.role-root {
+    background: var(--note-root);
+    border: 2px solid #fed7aa;
+    box-shadow: 0 0 12px rgba(249, 115, 22, 0.55);
+  }
+
+  .note-dot.role-guide {
+    background: var(--note-guide);
+    border: 2px solid #a7f3d0;
+  }
+
+  .note-dot.role-blue {
+    background: var(--note-blue);
+    border: 2px solid #f3e8ff;
+    box-shadow: 0 0 10px rgba(168, 85, 247, 0.55);
+  }
+
+  .note-dot.role-regular {
+    background: var(--note-regular);
+    border: 1.5px solid #bfdbfe;
+  }
+
+  .note-dot.dimmed {
+    opacity: 0.18;
+    transform: scale(0.84);
+    box-shadow: none;
+  }
+
+  .ghost-dot {
+    position: relative;
+    z-index: 2;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: rgba(148, 163, 184, 0.2);
+    border: 1px dashed rgba(226, 232, 240, 0.45);
+    color: #e2e8f0;
+    font-size: 0.7rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+
+  @media (hover: hover) {
+    .fret-cell:hover .ghost-dot { opacity: 1; }
+    .fret-cell:hover .note-dot { transform: scale(1.12); opacity: 1; }
+  }
+
+  .mute-marker {
+    position: relative;
+    z-index: 3;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgba(239, 68, 68, 0.16);
+    border: 1.5px solid #ef4444;
+    color: #f87171;
+    font-size: 0.95rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .note-dot.sounding,
+  .ghost-dot.sounding {
+    opacity: 1 !important;
+    transform: scale(1.26) !important;
+    box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.35), 0 0 22px #38bdf8 !important;
+  }
+
+  .fret-numbers-row {
+    display: grid;
+    grid-template-columns:
+      54px
+      54px
+      1.18fr 1.15fr 1.12fr 1.09fr 1.06fr
+      1.03fr 1.00fr 0.97fr 0.94fr 0.91fr
+      0.88fr 0.85fr 0.82fr 0.80fr 0.78fr;
+    margin-top: 8px;
+  }
+
+  .fret-num {
+    text-align: center;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  .fret-num.marker-fret {
+    color: var(--text-primary);
+    font-weight: 800;
+  }
+
+  .legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+  }
+
+  .legend-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .swatch.root { background: var(--note-root-solid); border: 1.5px solid #fed7aa; }
+  .swatch.guide { background: var(--note-guide-solid); border: 1.5px solid #a7f3d0; }
+  .swatch.blue { background: var(--note-blue-solid); border: 1.5px solid #f3e8ff; }
+  .swatch.regular { background: var(--note-regular-solid); border: 1.5px solid #bfdbfe; }
+
+  .mobile-scroll-hint {
+    display: none;
+    font-size: 0.76rem;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  /* 手機與橫向窄高度螢幕最佳化 */
+  @media (max-width: 768px) {
+    h1 { font-size: 1.08rem; }
+    .subtitle { display: none; }
+    .mobile-scroll-hint { display: block; }
+    .panel { padding: 12px; }
+    .fretboard-wrapper { padding: 12px; }
+    .fret-cell, .string-header-cell { height: 42px; }
+    .note-dot { width: 29px; height: 29px; font-size: 0.74rem; }
+  }
+
+  @media (max-height: 520px) {
+    .container { gap: 8px; }
+    header { padding-bottom: 6px; }
+    .fret-cell, .string-header-cell { height: 36px; }
+    .note-dot { width: 26px; height: 26px; font-size: 0.7rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- 頁首 -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">G</div>
+      <div>
+        <h1>吉他指板探索器</h1>
+        <div class="subtitle">和弦指型 / 音階把位 / 自訂調音 / 離線撥弦試聽</div>
+      </div>
+    </div>
+
+    <div class="header-controls">
+      <div class="segmented" role="group" aria-label="探索模式">
+        <button id="btn-mode-chord" class="active">和弦</button>
+        <button id="btn-mode-scale">音階</button>
+      </div>
+
+      <div class="segmented" role="group" aria-label="標籤顯示方式">
+        <button id="btn-disp-note" class="active">音名</button>
+        <button id="btn-disp-interval">音程</button>
+      </div>
+
+      <button id="btn-focus-mode" class="tool-btn" title="收合上方設定區，專心瀏覽指板">收合設定</button>
+      <button id="btn-install-pwa" class="tool-btn install-btn">＋ 安裝 App</button>
+    </div>
+  </header>
+
+  <!-- iOS 靜音鍵音效提醒 -->
+  <div id="ios-banner" class="ios-banner">
+    <span>iPhone / iPad 提示：若點擊指板沒有聲音，請先關閉機身側邊的<strong>靜音開關</strong>（或點「分享 → 加入主畫面」體驗全螢幕）。</span>
+    <button id="btn-dismiss-ios">知道了</button>
+  </div>
+
+  <!-- 根音與和弦/音階選擇器 -->
+  <div class="controls-grid collapsible-panel">
+    <div class="panel">
+      <div class="section-label">
+        <span>1. 選擇根音 (Root)</span>
+      </div>
+      <div id="root-selector" class="pill-group"></div>
+    </div>
+
+    <div class="panel">
+      <div class="section-label">
+        <span id="type-selector-label">2. 選擇和弦類型 (Chord Type)</span>
+      </div>
+      <div id="type-selector" class="pill-group"></div>
+    </div>
+  </div>
+
+  <!-- 自訂調音區 -->
+  <div class="panel tuning-panel collapsible-panel">
+    <div class="tuning-preset-wrap">
+      <span class="section-label" style="margin:0;">調音 (Tuning)</span>
+      <select id="tuning-preset" class="dark-select">
+        <option value="standard">標準調音 (E A D G B E)</option>
+        <option value="dropD">Drop D (D A D G B E)</option>
+        <option value="ebStandard">降半音 (Eb Standard)</option>
+        <option value="openG">開放 G (D G D G B D)</option>
+        <option value="custom">自訂調音 (Custom)</option>
+      </select>
+    </div>
+    <div id="strings-tuner" class="strings-tuner" title="點擊音名可試聽空弦音，按 - / + 可獨立微調半音"></div>
+  </div>
+
+  <!-- 樂理資訊與播放控制列 -->
+  <div class="panel info-action-bar">
+    <div class="theory-summary">
+      <div id="theory-title" class="theory-title">C maj7</div>
+      <div class="theory-meta">
+        <span>音程：<span id="meta-intervals" class="meta-badge">R - 3 - 5 - 7</span></span>
+        <span>音名：<span id="meta-notes" class="meta-badge">C - E - G - B</span></span>
+      </div>
+    </div>
+
+    <div class="action-buttons">
+      <button id="btn-play-action" class="play-btn">
+        <span id="play-icon">▶</span>
+        <span id="play-text">掃弦試聽</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 常見指法 / 把位篩選 -->
+  <div class="panel sub-bar">
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; width:100%;">
+      <span id="sub-bar-label" class="section-label" style="margin:0; white-space:nowrap;">常見指法 (Voicings)</span>
+      <div id="sub-bar-controls" class="pill-group"></div>
+    </div>
+  </div>
+
+  <!-- 互動式吉他指板 (0-15 格) -->
+  <div class="fretboard-wrapper">
+    <div class="mobile-scroll-hint">↔ 可左右滑動瀏覽 0–15 格，或橫拿手機搭配「收合設定」使用</div>
+    <div class="fretboard-scroll-area">
+      <div class="fretboard-scroll">
+        <div id="fretboard-grid" class="fretboard-grid"></div>
+        <div id="fret-numbers-row" class="fret-numbers-row"></div>
+      </div>
+    </div>
+
+    <div class="legend-bar">
+      <div class="legend-items">
+        <span class="legend-item"><span class="swatch root"></span>根音 (Root)</span>
+        <span class="legend-item"><span class="swatch guide"></span>特徵音 / 導音</span>
+        <span class="legend-item"><span class="swatch blue"></span>藍調音 (b5)</span>
+        <span class="legend-item"><span class="swatch regular"></span>五音與其他組成音</span>
+      </div>
+      <div>點擊指板任一格即可撥弦發聲</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+   * 1. 樂理資料與常數定義
+   * ========================================================= */
+  const STORAGE_KEY = 'guitar_fretboard_state_v1';
+  const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const NUM_FRETS = 15;
+  const INLAY_SINGLE_FRETS = new Set([3, 5, 7, 9]);
+  const INLAY_DOUBLE_FRET = 12;
+
+  const TUNING_PRESETS = {
+    standard:   [40, 45, 50, 55, 59, 64],
+    dropD:      [38, 45, 50, 55, 59, 64],
+    ebStandard: [39, 44, 49, 54, 58, 63],
+    openG:      [38, 43, 50, 55, 59, 62]
+  };
+
+  const CHORDS = {
+    Major: { name: 'Major (大三和弦)',  intervals: [0, 4, 7],     labels: { 0:'R', 4:'3', 7:'5' },            guides: [4] },
+    Minor: { name: 'Minor (小三和弦)',  intervals: [0, 3, 7],     labels: { 0:'R', 3:'b3', 7:'5' },           guides: [3] },
+    '7':   { name: '7 (屬七和弦)',      intervals: [0, 4, 7, 10], labels: { 0:'R', 4:'3', 7:'5', 10:'b7' },   guides: [4, 10] },
+    maj7:  { name: 'maj7 (大七和弦)',   intervals: [0, 4, 7, 11], labels: { 0:'R', 4:'3', 7:'5', 11:'7' },    guides: [4, 11] },
+    m7:    { name: 'm7 (小七和弦)',     intervals: [0, 3, 7, 10], labels: { 0:'R', 3:'b3', 7:'5', 10:'b7' },  guides: [3, 10] },
+    m7b5:  { name: 'm7b5 (半減七和弦)', intervals: [0, 3, 6, 10], labels: { 0:'R', 3:'b3', 6:'b5', 10:'b7' }, guides: [3, 6, 10] },
+    dim7:  { name: 'dim7 (減七和弦)',   intervals: [0, 3, 6, 9],  labels: { 0:'R', 3:'b3', 6:'b5', 9:'bb7' }, guides: [3, 6, 9] },
+    sus2:  { name: 'sus2 (掛留二和弦)', intervals: [0, 2, 7],     labels: { 0:'R', 2:'2', 7:'5' },            guides: [2] },
+    sus4:  { name: 'sus4 (掛留四和弦)', intervals: [0, 5, 7],     labels: { 0:'R', 5:'4', 7:'5' },            guides: [5] },
+    add9:  { name: 'add9 (加九和弦)',   intervals: [0, 2, 4, 7],  labels: { 0:'R', 2:'9', 4:'3', 7:'5' },     guides: [2, 4] }
+  };
+
+  const SCALES = {
+    major:      { name: '自然大調 (Major)',            intervals: [0, 2, 4, 5, 7, 9, 11], labels: { 0:'R', 2:'2', 4:'3', 5:'4', 7:'5', 9:'6', 11:'7' },   guides: [4, 11], blue: [] },
+    minor:      { name: '自然小調 (Natural Minor)',    intervals: [0, 2, 3, 5, 7, 8, 10], labels: { 0:'R', 2:'2', 3:'b3', 5:'4', 7:'5', 8:'b6', 10:'b7' }, guides: [3, 8, 10], blue: [] },
+    majPent:    { name: '大調五聲 (Major Pentatonic)', intervals: [0, 2, 4, 7, 9],        labels: { 0:'R', 2:'2', 4:'3', 7:'5', 9:'6' },                  guides: [4, 9], blue: [] },
+    minPent:    { name: '小調五聲 (Minor Pentatonic)', intervals: [0, 3, 5, 7, 10],       labels: { 0:'R', 3:'b3', 5:'4', 7:'5', 10:'b7' },               guides: [3, 10], blue: [] },
+    blues:      { name: '藍調音階 (Blues)',            intervals: [0, 3, 5, 6, 7, 10],    labels: { 0:'R', 3:'b3', 5:'4', 6:'b5', 7:'5', 10:'b7' },       guides: [3, 10], blue: [6] },
+    dorian:     { name: 'Dorian 調式',                intervals: [0, 2, 3, 5, 7, 9, 10], labels: { 0:'R', 2:'2', 3:'b3', 5:'4', 7:'5', 9:'6', 10:'b7' }, guides: [3, 9, 10], blue: [] },
+    mixolydian: { name: 'Mixolydian 調式',            intervals: [0, 2, 4, 5, 7, 9, 10], labels: { 0:'R', 2:'2', 4:'3', 5:'4', 7:'5', 9:'6', 10:'b7' },  guides: [4, 10], blue: [] }
+  };
+
+  const POSITIONS = [
+    { id: 'all',   label: '全指板顯示', min: 0,  max: 15 },
+    { id: '1-4',   label: '第 1-4 格',  min: 1,  max: 4 },
+    { id: '5-8',   label: '第 5-8 格',  min: 5,  max: 8 },
+    { id: '7-10',  label: '第 7-10 格', min: 7,  max: 10 },
+    { id: '12-15', label: '第 12-15 格',min: 12, max: 15 }
+  ];
+
+  const OPEN_VOICINGS = {
+    'C_Major':  [null, 3, 2, 0, 1, 0],
+    'C_7':      [null, 3, 2, 3, 1, 0],
+    'C_maj7':   [null, 3, 2, 0, 0, 0],
+    'C_add9':   [null, 3, 2, 0, 3, 0],
+    'C_sus2':   [null, 3, 0, 0, 1, 3],
+    'C_sus4':   [null, 3, 3, 0, 1, 1],
+    'D_Major':  [null, null, 0, 2, 3, 2],
+    'D_Minor':  [null, null, 0, 2, 3, 1],
+    'D_7':      [null, null, 0, 2, 1, 2],
+    'D_maj7':   [null, null, 0, 2, 2, 2],
+    'D_m7':     [null, null, 0, 2, 1, 1],
+    'D_m7b5':   [null, null, 0, 1, 1, 1],
+    'D_dim7':   [null, null, 0, 1, 0, 1],
+    'D_sus2':   [null, null, 0, 2, 3, 0],
+    'D_sus4':   [null, null, 0, 2, 3, 3],
+    'E_Major':  [0, 2, 2, 1, 0, 0],
+    'E_Minor':  [0, 2, 2, 0, 0, 0],
+    'E_7':      [0, 2, 0, 1, 0, 0],
+    'E_maj7':   [0, 2, 1, 1, 0, 0],
+    'E_m7':     [0, 2, 0, 0, 0, 0],
+    'E_sus4':   [0, 2, 2, 2, 0, 0],
+    'E_add9':   [0, 2, 4, 1, 0, 0],
+    'F_maj7':   [null, null, 3, 2, 1, 0],
+    'G_Major':  [3, 2, 0, 0, 0, 3],
+    'G_7':      [3, 2, 0, 0, 0, 1],
+    'G_maj7':   [3, 2, 0, 0, 0, 2],
+    'G_add9':   [3, 2, 0, 2, 0, 3],
+    'G_sus2':   [3, 0, 0, 2, 3, 3],
+    'A_Major':  [null, 0, 2, 2, 2, 0],
+    'A_Minor':  [null, 0, 2, 2, 1, 0],
+    'A_7':      [null, 0, 2, 0, 2, 0],
+    'A_maj7':   [null, 0, 2, 1, 2, 0],
+    'A_m7':     [null, 0, 2, 0, 1, 0],
+    'A_sus2':   [null, 0, 2, 2, 0, 0],
+    'A_sus4':   [null, 0, 2, 2, 3, 0],
+    'A_add9':   [null, 0, 2, 4, 2, 0]
+  };
+
+  const MOVABLE_TEMPLATES = {
+    s6: {
+      openNote: 4,
+      label: '6弦根音',
+      shapes: {
+        Major: [0, 2, 2, 1, 0, 0],
+        Minor: [0, 2, 2, 0, 0, 0],
+        '7':   [0, null, 0, 1, 0, null],
+        maj7:  [0, null, 1, 1, 0, null],
+        m7:    [0, null, 0, 0, 0, null],
+        m7b5:  [0, null, 0, 0, -1, null],
+        dim7:  [0, null, -1, 0, -1, null],
+        sus2:  [0, 2, 4, null, null, null],
+        sus4:  [0, 2, 2, 2, 0, 0],
+        add9:  [0, 2, 4, 1, null, null]
+      }
+    },
+    s5: {
+      openNote: 9,
+      label: '5弦根音',
+      shapes: {
+        Major: [null, 0, 2, 2, 2, 0],
+        Minor: [null, 0, 2, 2, 1, 0],
+        '7':   [null, 0, 2, 0, 2, 0],
+        maj7:  [null, 0, 2, 1, 2, 0],
+        m7:    [null, 0, 2, 0, 1, 0],
+        m7b5:  [null, 0, 1, 0, 1, null],
+        dim7:  [null, 0, 1, -1, 1, null],
+        sus2:  [null, 0, 2, 2, 0, 0],
+        sus4:  [null, 0, 2, 2, 3, 0],
+        add9:  [null, 0, 2, 4, 2, null]
+      }
+    },
+    s4: {
+      openNote: 2,
+      label: '4弦根音',
+      shapes: {
+        Major: [null, null, 0, 2, 3, 2],
+        Minor: [null, null, 0, 2, 3, 1],
+        '7':   [null, null, 0, 2, 1, 2],
+        maj7:  [null, null, 0, 2, 2, 2],
+        m7:    [null, null, 0, 2, 1, 1],
+        m7b5:  [null, null, 0, 1, 1, 1],
+        dim7:  [null, null, 0, 1, 0, 1],
+        sus2:  [null, null, 0, 2, 3, 0],
+        sus4:  [null, null, 0, 2, 3, 3],
+        add9:  [null, null, 0, -1, -2, 0]
+      }
+    }
+  };
+
+  /* =========================================================
+   * 2. 狀態管理（含 localStorage 記憶）
+   * ========================================================= */
+  const state = {
+    mode: 'chord',
+    displayMode: 'note',
+    rootIdx: 0,
+    chordType: 'maj7',
+    scaleType: 'blues',
+    tuning: [...TUNING_PRESETS.standard],
+    tuningPreset: 'standard',
+    selectedVoicingIdx: null,
+    positionId: 'all',
+    focusMode: false,
+    activeVoicings: []
+  };
+
+  function loadSavedState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved.mode === 'chord' || saved.mode === 'scale') state.mode = saved.mode;
+      if (saved.displayMode === 'note' || saved.displayMode === 'interval') state.displayMode = saved.displayMode;
+      if (Number.isInteger(saved.rootIdx) && saved.rootIdx >= 0 && saved.rootIdx < 12) state.rootIdx = saved.rootIdx;
+      if (CHORDS[saved.chordType]) state.chordType = saved.chordType;
+      if (SCALES[saved.scaleType]) state.scaleType = saved.scaleType;
+      if (Array.isArray(saved.tuning) && saved.tuning.length === 6 && saved.tuning.every(n => Number.isInteger(n) && n >= 28 && n <= 76)) {
+        state.tuning = saved.tuning;
+      }
+      if (POSITIONS.some(p => p.id === saved.positionId)) state.positionId = saved.positionId;
+    } catch (_) {
+      // 忽略瀏覽器無痕模式或存取異常
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        mode: state.mode,
+        displayMode: state.displayMode,
+        rootIdx: state.rootIdx,
+        chordType: state.chordType,
+        scaleType: state.scaleType,
+        tuning: state.tuning,
+        positionId: state.positionId
+      }));
+    } catch (_) {}
+  }
+
+  /* =========================================================
+   * 3. Web Audio API 吉他撥弦合成引擎 (Karplus-Strong)
+   * ========================================================= */
+  let audioCtx = null;
+  let masterGain = null;
+  const pluckBufferCache = new Map();
+  let playbackTimers = [];
+  let isPlayingSequence = false;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContextClass();
+
+      const compressor = audioCtx.createDynamicsCompressor();
+      compressor.threshold.value = -14;
+      compressor.knee.value = 18;
+      compressor.ratio.value = 6;
+      compressor.attack.value = 0.003;
+      compressor.release.value = 0.15;
+
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.55;
+
+      masterGain.connect(compressor);
+      compressor.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  // 首次觸碰即喚醒行動裝置 AudioContext
+  window.addEventListener('pointerdown', () => {
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }, { passive: true });
+
+  function midiToFreq(midi) {
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  function getPluckBuffer(midi) {
+    if (pluckBufferCache.has(midi)) return pluckBufferCache.get(midi);
+    const sampleRate = audioCtx.sampleRate;
+    const freq = midiToFreq(midi);
+    const period = Math.max(2, Math.round(sampleRate / freq));
+    const exactRate = (freq * period) / sampleRate;
+
+    const duration = 2.0;
+    const totalSamples = Math.floor(sampleRate * duration);
+    const buffer = audioCtx.createBuffer(1, totalSamples, sampleRate);
+    const out = buffer.getChannelData(0);
+
+    const ring = new Float32Array(period);
+    let prevNoise = 0;
+    for (let i = 0; i < period; i++) {
+      const white = Math.random() * 2 - 1;
+      ring[i] = 0.55 * white + 0.45 * prevNoise;
+      prevNoise = ring[i];
+    }
+
+    const decay = Math.min(0.9982, Math.max(0.992, 0.9972 - (freq / 2200) * 0.0045));
+    let ptr = 0;
+    const attackSamples = Math.floor(sampleRate * 0.003);
+    const releaseStart = Math.floor(totalSamples * 0.78);
+
+    for (let i = 0; i < totalSamples; i++) {
+      const curr = ring[ptr];
+      const next = ring[(ptr + 1) % period];
+      let sample = curr;
+
+      if (i < attackSamples) {
+        sample *= i / attackSamples;
+      } else if (i > releaseStart) {
+        sample *= (totalSamples - i) / (totalSamples - releaseStart);
+      }
+
+      out[i] = sample;
+      ring[ptr] = decay * 0.5 * (curr + next);
+      ptr = (ptr + 1) % period;
+    }
+
+    const entry = { buffer, playbackRate: exactRate };
+    pluckBufferCache.set(midi, entry);
+    return entry;
+  }
+
+  function playMidiNote(midi, velocity = 0.85, delaySec = 0) {
+    ensureAudio();
+    const { buffer, playbackRate } = getPluckBuffer(midi);
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = playbackRate;
+
+    const gain = audioCtx.createGain();
+    gain.gain.value = velocity;
+
+    src.connect(gain);
+    gain.connect(masterGain);
+    src.start(audioCtx.currentTime + delaySec);
+  }
+
+  function stopPlayback() {
+    playbackTimers.forEach(id => clearTimeout(id));
+    playbackTimers = [];
+    isPlayingSequence = false;
+    updatePlayButtonUI();
+  }
+
+  function flashCell(stringIdx, fret) {
+    const cell = document.querySelector(`.fret-cell[data-string="${stringIdx}"][data-fret="${fret}"]`);
+    if (!cell) return;
+    const dot = cell.querySelector('.note-dot, .ghost-dot');
+    if (!dot) return;
+    dot.classList.add('sounding');
+    setTimeout(() => dot.classList.remove('sounding'), 360);
+  }
+
+  /* =========================================================
+   * 4. 樂理與指法計算工具
+   * ========================================================= */
+  function isStandardTuning() {
+    return state.tuning.every((m, idx) => m === TUNING_PRESETS.standard[idx]);
+  }
+
+  function formatMidiName(midi) {
+    const note = NOTES[((midi % 12) + 12) % 12];
+    const oct = Math.floor(midi / 12) - 1;
+    return `${note}${oct}`;
+  }
+
+  function formatFretsCode(frets) {
+    return frets.map(f => (f === null ? 'x' : f)).join(' ');
+  }
+
+  function computeVoicings() {
+    if (state.mode !== 'chord' || !isStandardTuning()) return [];
+
+    const rootName = NOTES[state.rootIdx];
+    const chord = CHORDS[state.chordType];
+    const allowedSet = new Set(chord.intervals);
+    const list = [];
+    const seen = new Set();
+
+    const tryAdd = (name, frets) => {
+      if (frets.some(f => f !== null && (f < 0 || f > NUM_FRETS))) return;
+      for (let s = 0; s < 6; s++) {
+        if (frets[s] === null) continue;
+        const interval = (((TUNING_PRESETS.standard[s] + frets[s]) % 12) - state.rootIdx + 12) % 12;
+        if (!allowedSet.has(interval)) return;
+      }
+      const key = frets.join(',');
+      if (seen.has(key)) return;
+      seen.add(key);
+      list.push({ name, frets });
+    };
+
+    const openKey = `${rootName}_${state.chordType}`;
+    if (OPEN_VOICINGS[openKey]) {
+      tryAdd('開放把位', OPEN_VOICINGS[openKey]);
+    }
+
+    ['s6', 's5', 's4'].forEach(groupKey => {
+      const group = MOVABLE_TEMPLATES[groupKey];
+      const tpl = group.shapes[state.chordType];
+      if (!tpl) return;
+
+      let r = (state.rootIdx - group.openNote + 12) % 12;
+      const nonNull = tpl.filter(v => v !== null);
+      const minOff = Math.min(...nonNull);
+      const maxOff = Math.max(...nonNull);
+
+      if (r + minOff < 0) r += 12;
+      if (r + maxOff > NUM_FRETS) r -= 12;
+      if (r + minOff < 0 || r + maxOff > NUM_FRETS) return;
+
+      const frets = tpl.map(v => (v === null ? null : r + v));
+      const posLabel = r === 0 ? `${group.label} (開放)` : `${group.label} (${r}格)`;
+      tryAdd(posLabel, frets);
+    });
+
+    return list;
+  }
+
+  function getCurrentTheory() {
+    return state.mode === 'chord' ? CHORDS[state.chordType] : SCALES[state.scaleType];
+  }
+
+  function getIntervalRole(interval) {
+    if (interval === 0) return 'root';
+    const theory = getCurrentTheory();
+    if (state.mode === 'scale' && theory.blue && theory.blue.includes(interval)) return 'blue';
+    if (theory.guides && theory.guides.includes(interval)) return 'guide';
+    return 'regular';
+  }
+
+  /* =========================================================
+   * 5. 掃弦試聽與音階播放
+   * ========================================================= */
+  function playChordStrum() {
+    stopPlayback();
+    ensureAudio();
+
+    let notesToStrum = [];
+
+    if (state.selectedVoicingIdx !== null && state.activeVoicings[state.selectedVoicingIdx]) {
+      const frets = state.activeVoicings[state.selectedVoicingIdx].frets;
+      for (let s = 0; s < 6; s++) {
+        if (frets[s] !== null) notesToStrum.push({ stringIdx: s, fret: frets[s], midi: state.tuning[s] + frets[s] });
+      }
+    } else if (state.activeVoicings.length > 0) {
+      const frets = state.activeVoicings[0].frets;
+      for (let s = 0; s < 6; s++) {
+        if (frets[s] !== null) notesToStrum.push({ stringIdx: s, fret: frets[s], midi: state.tuning[s] + frets[s] });
+      }
+    } else {
+      const chord = CHORDS[state.chordType];
+      const allowed = new Set(chord.intervals);
+      let foundRoot = false;
+      for (let s = 0; s < 6; s++) {
+        let bestFret = null;
+        for (let f = 0; f <= 5; f++) {
+          const iv = (((state.tuning[s] + f) % 12) - state.rootIdx + 12) % 12;
+          if (!foundRoot) {
+            if (iv === 0) { bestFret = f; foundRoot = true; break; }
+          } else if (allowed.has(iv)) {
+            bestFret = f; break;
+          }
+        }
+        if (bestFret !== null) {
+          notesToStrum.push({ stringIdx: s, fret: bestFret, midi: state.tuning[s] + bestFret });
+        }
+      }
+      if (notesToStrum.length < 3) {
+        const baseMidi = 48 + state.rootIdx;
+        notesToStrum = chord.intervals.map(iv => ({ stringIdx: -1, fret: -1, midi: baseMidi + iv }));
+      }
+    }
+
+    isPlayingSequence = true;
+    updatePlayButtonUI();
+
+    notesToStrum.forEach((item, idx) => {
+      const t = setTimeout(() => {
+        playMidiNote(item.midi, 0.78);
+        if (item.stringIdx >= 0) flashCell(item.stringIdx, item.fret);
+      }, idx * 52);
+      playbackTimers.push(t);
+    });
+
+    playbackTimers.push(setTimeout(() => {
+      isPlayingSequence = false;
+      updatePlayButtonUI();
+    }, notesToStrum.length * 52 + 450));
+  }
+
+  function playScaleSequence() {
+    stopPlayback();
+    ensureAudio();
+
+    const scale = SCALES[state.scaleType];
+    const pos = POSITIONS.find(p => p.id === state.positionId) || POSITIONS[0];
+
+    let startMidi = null;
+    for (let s = 0; s < 6; s++) {
+      for (let f = pos.min; f <= pos.max; f++) {
+        const midi = state.tuning[s] + f;
+        if (midi % 12 === state.rootIdx && (startMidi === null || midi < startMidi)) {
+          startMidi = midi;
+        }
+      }
+    }
+    if (startMidi === null) {
+      startMidi = 40 + ((state.rootIdx - 4 + 12) % 12);
+    }
+
+    const sequence = [...scale.intervals, 12].map(iv => startMidi + iv);
+
+    isPlayingSequence = true;
+    updatePlayButtonUI();
+
+    const stepMs = 260;
+    sequence.forEach((midi, idx) => {
+      const t = setTimeout(() => {
+        playMidiNote(midi, 0.85);
+        let flashed = false;
+        for (let s = 0; s < 6; s++) {
+          const f = midi - state.tuning[s];
+          if (f >= pos.min && f <= pos.max) { flashCell(s, f); flashed = true; }
+        }
+        if (!flashed) {
+          for (let s = 0; s < 6; s++) {
+            const f = midi - state.tuning[s];
+            if (f >= 0 && f <= NUM_FRETS) { flashCell(s, f); break; }
+          }
+        }
+      }, idx * stepMs);
+      playbackTimers.push(t);
+    });
+
+    playbackTimers.push(setTimeout(() => {
+      isPlayingSequence = false;
+      updatePlayButtonUI();
+    }, sequence.length * stepMs + 250));
+  }
+
+  /* =========================================================
+   * 6. 介面渲染邏輯
+   * ========================================================= */
+  const elRootSelector = document.getElementById('root-selector');
+  const elTypeSelector = document.getElementById('type-selector');
+  const elTypeLabel = document.getElementById('type-selector-label');
+  const elTuningPreset = document.getElementById('tuning-preset');
+  const elStringsTuner = document.getElementById('strings-tuner');
+  const elTheoryTitle = document.getElementById('theory-title');
+  const elMetaIntervals = document.getElementById('meta-intervals');
+  const elMetaNotes = document.getElementById('meta-notes');
+  const elSubBarLabel = document.getElementById('sub-bar-label');
+  const elSubBarControls = document.getElementById('sub-bar-controls');
+  const elFretboardGrid = document.getElementById('fretboard-grid');
+  const elFretNumbers = document.getElementById('fret-numbers-row');
+  const elPlayBtn = document.getElementById('btn-play-action');
+  const elPlayIcon = document.getElementById('play-icon');
+  const elPlayText = document.getElementById('play-text');
+  const btnModeChord = document.getElementById('btn-mode-chord');
+  const btnModeScale = document.getElementById('btn-mode-scale');
+  const btnDispNote = document.getElementById('btn-disp-note');
+  const btnDispInterval = document.getElementById('btn-disp-interval');
+  const btnFocusMode = document.getElementById('btn-focus-mode');
+
+  function syncTopButtons() {
+    btnModeChord.classList.toggle('active', state.mode === 'chord');
+    btnModeScale.classList.toggle('active', state.mode === 'scale');
+    btnDispNote.classList.toggle('active', state.displayMode === 'note');
+    btnDispInterval.classList.toggle('active', state.displayMode === 'interval');
+    document.body.classList.toggle('focus-mode', state.focusMode);
+    btnFocusMode.classList.toggle('active', state.focusMode);
+    btnFocusMode.textContent = state.focusMode ? '展開設定' : '收合設定';
+  }
+
+  function renderRootSelector() {
+    elRootSelector.innerHTML = '';
+    NOTES.forEach((note, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'pill-btn' + (idx === state.rootIdx ? ' root-active' : '');
+      btn.textContent = note;
+      btn.addEventListener('click', () => {
+        stopPlayback();
+        state.rootIdx = idx;
+        state.selectedVoicingIdx = null;
+        saveState();
+        renderAll();
+      });
+      elRootSelector.appendChild(btn);
+    });
+  }
+
+  function renderTypeSelector() {
+    elTypeSelector.innerHTML = '';
+    if (state.mode === 'chord') {
+      elTypeLabel.textContent = '2. 選擇和弦類型 (Chord Type)';
+      Object.keys(CHORDS).forEach(key => {
+        const btn = document.createElement('button');
+        btn.className = 'pill-btn' + (key === state.chordType ? ' active' : '');
+        btn.textContent = key;
+        btn.title = CHORDS[key].name;
+        btn.addEventListener('click', () => {
+          stopPlayback();
+          state.chordType = key;
+          state.selectedVoicingIdx = null;
+          saveState();
+          renderAll();
+        });
+        elTypeSelector.appendChild(btn);
+      });
+    } else {
+      elTypeLabel.textContent = '2. 選擇音階類型 (Scale Type)';
+      Object.entries(SCALES).forEach(([key, sc]) => {
+        const btn = document.createElement('button');
+        btn.className = 'pill-btn' + (key === state.scaleType ? ' active' : '');
+        btn.textContent = sc.name;
+        btn.addEventListener('click', () => {
+          stopPlayback();
+          state.scaleType = key;
+          saveState();
+          renderAll();
+        });
+        elTypeSelector.appendChild(btn);
+      });
+    }
+  }
+
+  function detectTuningPreset() {
+    for (const [key, arr] of Object.entries(TUNING_PRESETS)) {
+      if (arr.every((m, idx) => m === state.tuning[idx])) return key;
+    }
+    return 'custom';
+  }
+
+  function renderTuningControls() {
+    state.tuningPreset = detectTuningPreset();
+    elTuningPreset.value = state.tuningPreset;
+    elStringsTuner.innerHTML = '';
+
+    for (let s = 0; s < 6; s++) {
+      const stringNum = 6 - s;
+      const box = document.createElement('div');
+      box.className = 'string-tune-box';
+
+      const lbl = document.createElement('span');
+      lbl.className = 'string-tune-label';
+      lbl.textContent = `${stringNum}弦`;
+
+      const btnDown = document.createElement('button');
+      btnDown.className = 'tune-step-btn';
+      btnDown.textContent = '−';
+      btnDown.addEventListener('click', () => adjustStringTuning(s, -1));
+
+      const btnNote = document.createElement('button');
+      btnNote.className = 'tune-note-btn';
+      btnNote.textContent = formatMidiName(state.tuning[s]);
+      btnNote.addEventListener('click', () => {
+        playMidiNote(state.tuning[s], 0.9);
+        flashCell(s, 0);
+      });
+
+      const btnUp = document.createElement('button');
+      btnUp.className = 'tune-step-btn';
+      btnUp.textContent = '+';
+      btnUp.addEventListener('click', () => adjustStringTuning(s, 1));
+
+      box.append(lbl, btnDown, btnNote, btnUp);
+      elStringsTuner.appendChild(box);
+    }
+  }
+
+  function adjustStringTuning(s, delta) {
+    stopPlayback();
+    const nextMidi = state.tuning[s] + delta;
+    if (nextMidi < 28 || nextMidi > 76) return;
+    state.tuning[s] = nextMidi;
+    if (!isStandardTuning()) state.selectedVoicingIdx = null;
+    saveState();
+    playMidiNote(nextMidi, 0.85);
+    renderAll();
+  }
+
+  function renderSummary() {
+    const rootName = NOTES[state.rootIdx];
+    const theory = getCurrentTheory();
+    elTheoryTitle.textContent = `${rootName} ${theory.name}`;
+    elMetaIntervals.textContent = theory.intervals.map(iv => theory.labels[iv]).join(' - ');
+    elMetaNotes.textContent = theory.intervals.map(iv => NOTES[(state.rootIdx + iv) % 12]).join(' - ');
+  }
+
+  function updatePlayButtonUI() {
+    if (isPlayingSequence) {
+      elPlayBtn.classList.add('playing');
+      elPlayIcon.textContent = '■';
+      elPlayText.textContent = '停止播放';
+    } else {
+      elPlayBtn.classList.remove('playing');
+      elPlayIcon.textContent = '▶';
+      elPlayText.textContent = state.mode === 'chord' ? '掃弦試聽' : '播放音階';
+    }
+  }
+
+  function renderSubBar() {
+    elSubBarControls.innerHTML = '';
+
+    if (state.mode === 'chord') {
+      elSubBarLabel.textContent = '常見指法 (Voicings)';
+      state.activeVoicings = computeVoicings();
+
+      if (!isStandardTuning()) {
+        const notice = document.createElement('span');
+        notice.className = 'notice-text';
+        notice.textContent = '非標準調音：已自動顯示全指板組成音（切換回標準調音可瀏覽常用指法）';
+        elSubBarControls.appendChild(notice);
+        return;
+      }
+
+      const allBtn = document.createElement('button');
+      allBtn.className = 'voicing-btn' + (state.selectedVoicingIdx === null ? ' active' : '');
+      allBtn.textContent = '全指板組成音';
+      allBtn.addEventListener('click', () => {
+        state.selectedVoicingIdx = null;
+        renderSubBar();
+        renderFretboard();
+      });
+      elSubBarControls.appendChild(allBtn);
+
+      state.activeVoicings.forEach((v, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'voicing-btn' + (state.selectedVoicingIdx === idx ? ' active' : '');
+        btn.innerHTML = `<span>${v.name}</span><span class="voicing-code">${formatFretsCode(v.frets)}</span>`;
+        btn.addEventListener('click', () => {
+          state.selectedVoicingIdx = idx;
+          renderSubBar();
+          renderFretboard();
+          playChordStrum();
+        });
+        elSubBarControls.appendChild(btn);
+      });
+    } else {
+      elSubBarLabel.textContent = '音階把位篩選 (Position)';
+      POSITIONS.forEach(pos => {
+        const btn = document.createElement('button');
+        btn.className = 'pill-btn' + (state.positionId === pos.id ? ' active' : '');
+        btn.textContent = pos.label;
+        btn.addEventListener('click', () => {
+          stopPlayback();
+          state.positionId = pos.id;
+          saveState();
+          renderSubBar();
+          renderFretboard();
+        });
+        elSubBarControls.appendChild(btn);
+      });
+    }
+  }
+
+  function renderFretboard() {
+    elFretboardGrid.innerHTML = '';
+    elFretNumbers.innerHTML = '';
+
+    const theory = getCurrentTheory();
+    const activeIntervals = new Set(theory.intervals);
+    const activeVoicing = (state.mode === 'chord' && state.selectedVoicingIdx !== null)
+      ? state.activeVoicings[state.selectedVoicingIdx]
+      : null;
+    const pos = POSITIONS.find(p => p.id === state.positionId) || POSITIONS[0];
+    const isPosFiltered = state.mode === 'scale' && pos.id !== 'all';
+
+    const stringThickness = [4.0, 3.3, 2.7, 2.2, 1.8, 1.4];
+
+    for (let s = 5; s >= 0; s--) {
+      const stringNum = 6 - s;
+      const openMidi = state.tuning[s];
+
+      const headerCell = document.createElement('div');
+      headerCell.className = 'string-header-cell';
+      headerCell.innerHTML = `<strong>${formatMidiName(openMidi)}</strong><span>${stringNum}弦</span>`;
+      headerCell.addEventListener('click', () => {
+        playMidiNote(openMidi, 0.9);
+        flashCell(s, 0);
+      });
+      elFretboardGrid.appendChild(headerCell);
+
+      for (let f = 0; f <= NUM_FRETS; f++) {
+        const cell = document.createElement('div');
+        cell.className = 'fret-cell' + (f === 0 ? ' fret-0' : '');
+        cell.style.setProperty('--string-h', `${stringThickness[s]}px`);
+        cell.dataset.string = s;
+        cell.dataset.fret = f;
+
+        if (isPosFiltered && f >= pos.min && f <= pos.max) {
+          cell.classList.add('in-pos-range');
+        }
+
+        if ((s === 3 && INLAY_SINGLE_FRETS.has(f)) || (f === INLAY_DOUBLE_FRET && (s === 4 || s === 2))) {
+          const inlay = document.createElement('span');
+          inlay.className = 'inlay-dot';
+          cell.appendChild(inlay);
+        }
+
+        const midi = openMidi + f;
+        const noteName = NOTES[midi % 12];
+        const interval = ((midi % 12) - state.rootIdx + 12) % 12;
+        const inTheory = activeIntervals.has(interval);
+
+        cell.addEventListener('click', () => {
+          playMidiNote(midi, 0.9);
+          flashCell(s, f);
+        });
+
+        if (activeVoicing) {
+          const targetFret = activeVoicing.frets[s];
+          if (targetFret === null && f === 0) {
+            const mute = document.createElement('div');
+            mute.className = 'mute-marker';
+            mute.textContent = '×';
+            cell.appendChild(mute);
+          } else if (targetFret === f) {
+            cell.appendChild(createNoteDot(noteName, interval, theory, false));
+          } else if (inTheory) {
+            cell.appendChild(createNoteDot(noteName, interval, theory, true));
+          } else {
+            cell.appendChild(createGhostDot(noteName));
+          }
+        } else if (inTheory) {
+          const dimmed = isPosFiltered && (f < pos.min || f > pos.max);
+          cell.appendChild(createNoteDot(noteName, interval, theory, dimmed));
+        } else {
+          cell.appendChild(createGhostDot(noteName));
+        }
+
+        elFretboardGrid.appendChild(cell);
+      }
+    }
+
+    const emptyCorner = document.createElement('div');
+    emptyCorner.className = 'fret-num';
+    emptyCorner.textContent = 'Fret';
+    elFretNumbers.appendChild(emptyCorner);
+
+    for (let f = 0; f <= NUM_FRETS; f++) {
+      const num = document.createElement('div');
+      const isMarker = INLAY_SINGLE_FRETS.has(f) || f === INLAY_DOUBLE_FRET || f === 15;
+      num.className = 'fret-num' + (isMarker ? ' marker-fret' : '');
+      num.textContent = f === 0 ? '0 (空)' : f;
+      elFretNumbers.appendChild(num);
+    }
+  }
+
+  function createNoteDot(noteName, interval, theory, dimmed) {
+    const dot = document.createElement('div');
+    dot.className = `note-dot role-${getIntervalRole(interval)}` + (dimmed ? ' dimmed' : '');
+    dot.textContent = state.displayMode === 'note' ? noteName : theory.labels[interval];
+    return dot;
+  }
+
+  function createGhostDot(noteName) {
+    const ghost = document.createElement('div');
+    ghost.className = 'ghost-dot';
+    ghost.textContent = noteName;
+    return ghost;
+  }
+
+  function renderAll() {
+    syncTopButtons();
+    renderRootSelector();
+    renderTypeSelector();
+    renderTuningControls();
+    renderSummary();
+    renderSubBar();
+    renderFretboard();
+    updatePlayButtonUI();
+  }
+
+  /* =========================================================
+   * 7. 事件綁定、iOS 圖示補完與 PWA 註冊
+   * ========================================================= */
+  btnModeChord.addEventListener('click', () => {
+    if (state.mode === 'chord') return;
+    stopPlayback();
+    state.mode = 'chord';
+    saveState();
+    renderAll();
+  });
+
+  btnModeScale.addEventListener('click', () => {
+    if (state.mode === 'scale') return;
+    stopPlayback();
+    state.mode = 'scale';
+    state.selectedVoicingIdx = null;
+    saveState();
+    renderAll();
+  });
+
+  btnDispNote.addEventListener('click', () => {
+    if (state.displayMode === 'note') return;
+    state.displayMode = 'note';
+    saveState();
+    syncTopButtons();
+    renderFretboard();
+  });
+
+  btnDispInterval.addEventListener('click', () => {
+    if (state.displayMode === 'interval') return;
+    state.displayMode = 'interval';
+    saveState();
+    syncTopButtons();
+    renderFretboard();
+  });
+
+  btnFocusMode.addEventListener('click', () => {
+    state.focusMode = !state.focusMode;
+    syncTopButtons();
+  });
+
+  elTuningPreset.addEventListener('change', (e) => {
+    stopPlayback();
+    const val = e.target.value;
+    if (TUNING_PRESETS[val]) {
+      state.tuning = [...TUNING_PRESETS[val]];
+      state.selectedVoicingIdx = null;
+      saveState();
+      renderAll();
+    }
+  });
+
+  elPlayBtn.addEventListener('click', () => {
+    if (isPlayingSequence) {
+      stopPlayback();
+      return;
+    }
+    if (state.mode === 'chord') playChordStrum();
+    else playScaleSequence();
+  });
+
+  // iOS 靜音鍵提示
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const iosBanner = document.getElementById('ios-banner');
+  const btnDismissIOS = document.getElementById('btn-dismiss-ios');
+  if (isIOS && !localStorage.getItem('guitar_ios_tip_dismissed')) {
+    iosBanner.classList.add('visible');
+  }
+  btnDismissIOS.addEventListener('click', () => {
+    iosBanner.classList.remove('visible');
+    try { localStorage.setItem('guitar_ios_tip_dismissed', '1'); } catch (_) {}
+  });
+
+  // 動態產生 512x512 PNG 圖示供 iOS「加入主畫面」使用
+  (function generateAppleTouchIcon() {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      const bg = ctx.createLinearGradient(0, 0, 512, 512);
+      bg.addColorStop(0, '#0f172a');
+      bg.addColorStop(1, '#1e293b');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // 繪製極簡指板琴格與琴弦
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 8;
+      [150, 256, 362].forEach(x => {
+        ctx.beginPath(); ctx.moveTo(x, 84); ctx.lineTo(x, 428); ctx.stroke();
+      });
+      [136, 216, 296, 376].forEach((y, i) => {
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 5 + i * 2;
+        ctx.beginPath(); ctx.moveTo(68, y); ctx.lineTo(444, y); ctx.stroke();
+      });
+
+      // 音符圓點（橘紅根音 + 翠綠導音 + 湛藍五音）
+      const dots = [
+        { x: 203, y: 376, r: 34, c: '#f97316', b: '#fed7aa' },
+        { x: 309, y: 296, r: 30, c: '#10b981', b: '#a7f3d0' },
+        { x: 309, y: 216, r: 30, c: '#38bdf8', b: '#bae6fd' },
+        { x: 203, y: 136, r: 30, c: '#3b82f6', b: '#bfdbfe' }
+      ];
+      dots.forEach(d => {
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx.fillStyle = d.c;
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = d.b;
+        ctx.stroke();
+      });
+
+      const link = document.getElementById('apple-touch-icon');
+      if (link) link.href = c.toDataURL('image/png');
+    } catch (_) {}
+  })();
+
+  // Android / 桌面瀏覽器 PWA 安裝提示按鈕
+  let deferredInstallPrompt = null;
+  const btnInstallPwa = document.getElementById('btn-install-pwa');
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    btnInstallPwa.classList.add('visible');
+  });
+
+  btnInstallPwa.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    btnInstallPwa.classList.remove('visible');
+  });
+
+  // 註冊 Service Worker（離線快取）
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  loadSavedState();
+  renderAll();
+})();
+</script>
+</body>
+</html>
